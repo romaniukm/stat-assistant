@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Strip non-English nt:title/nt:source/nt:unit elements from a Eurostat
-table_of_contents.xml.
+"""Strip non-English nt:title/nt:source/nt:unit/nt:shortDescription elements
+from a Eurostat table_of_contents.xml.
 
 Usage:
     uv run python tools/filter_toc_to_english.py <input.xml> [output.xml]
@@ -14,7 +14,9 @@ import xml.etree.ElementTree as ET
 
 NT_NS = "urn:eu.europa.ec.eurostat.navtree"
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
-LOCALIZED_TAGS = {f"{{{NT_NS}}}{name}" for name in ("title", "source", "unit")}
+LOCALIZED_TAGS = {
+    f"{{{NT_NS}}}{name}" for name in ("title", "source", "unit", "shortDescription")
+}
 
 
 def strip_non_english_elements(root: ET.Element) -> int:
@@ -52,7 +54,10 @@ def main() -> None:
     removed = strip_non_english_elements(root)
 
     tree.write(output_path, encoding="UTF-8", xml_declaration=True)
-    print(f"Removed {removed} non-English title/source/unit elements.", file=sys.stderr)
+    print(
+        f"Removed {removed} non-English title/source/unit/shortDescription elements.",
+        file=sys.stderr,
+    )
     print(f"Wrote filtered TOC to {output_path}", file=sys.stderr)
 
 
