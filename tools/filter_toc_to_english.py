@@ -3,7 +3,7 @@
 table_of_contents.xml.
 
 Usage:
-    uv run python tools/filter_toc_titles_en.py <input.xml> [output.xml]
+    uv run python tools/filter_toc_to_english.py <input.xml> [output.xml]
 
 If output.xml is omitted, the input file is overwritten in place.
 """
