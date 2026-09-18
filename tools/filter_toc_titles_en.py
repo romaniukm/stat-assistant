@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Strip non-English nt:title elements from a Eurostat table_of_contents.xml.
+"""Strip non-English nt:title/nt:source/nt:unit elements from a Eurostat
+table_of_contents.xml.
 
 Usage:
     uv run python tools/filter_toc_titles_en.py <input.xml> [output.xml]
@@ -13,19 +14,19 @@ import xml.etree.ElementTree as ET
 
 NT_NS = "urn:eu.europa.ec.eurostat.navtree"
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
-TITLE_TAG = f"{{{NT_NS}}}title"
+LOCALIZED_TAGS = {f"{{{NT_NS}}}{name}" for name in ("title", "source", "unit")}
 
 
-def strip_non_english_titles(root: ET.Element) -> int:
+def strip_non_english_elements(root: ET.Element) -> int:
     removed = 0
     for parent in root.iter():
-        titles_to_drop = [
+        elements_to_drop = [
             child
             for child in parent
-            if child.tag == TITLE_TAG and child.get("language") != "en"
+            if child.tag in LOCALIZED_TAGS and child.get("language") != "en"
         ]
-        for title in titles_to_drop:
-            parent.remove(title)
+        for element in elements_to_drop:
+            parent.remove(element)
             removed += 1
     return removed
 
@@ -48,10 +49,10 @@ def main() -> None:
     tree = ET.parse(args.input)
     root = tree.getroot()
 
-    removed = strip_non_english_titles(root)
+    removed = strip_non_english_elements(root)
 
     tree.write(output_path, encoding="UTF-8", xml_declaration=True)
-    print(f"Removed {removed} non-English title elements.", file=sys.stderr)
+    print(f"Removed {removed} non-English title/source/unit elements.", file=sys.stderr)
     print(f"Wrote filtered TOC to {output_path}", file=sys.stderr)
 
 
