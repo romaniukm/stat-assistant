@@ -89,25 +89,27 @@ def _resolve_node(root, xpath):
     return node, ancestor_titles
 
 
-def _theme_path_str(ancestor_titles):
-    return " > ".join(ancestor_titles)
+def _theme_path_str(ancestor_titles, title):
+    return " > ".join([*ancestor_titles, title])
 
 
 def _subtheme_row(branch, xpath, ancestor_titles):
+    title = _text_en(branch, "title")
     return {
-        "title": _text_en(branch, "title"),
+        "title": title,
         "xpath": xpath,
-        "theme_path": _theme_path_str(ancestor_titles),
+        "theme_path": _theme_path_str(ancestor_titles, title),
     }
 
 
 def _table_row(leaf, xpath, ancestor_titles):
+    title = _text_en(leaf, "title")
     return {
-        "title": _text_en(leaf, "title"),
+        "title": title,
         "code": _text(leaf, "code"),
         "type": leaf.attrib.get("type"),
         "xpath": xpath,
-        "theme_path": _theme_path_str(ancestor_titles),
+        "theme_path": _theme_path_str(ancestor_titles, title),
         "lastUpdate": _text(leaf, "lastUpdate"),
         "lastModified": _text(leaf, "lastModified"),
         "dataStart": _text(leaf, "dataStart"),
@@ -133,13 +135,13 @@ def list_eurostat_toc_contents(xpath: str) -> dict:
         subthemes is a list of dictionaries, with keys:
             * title (a descriptive title)
             * xpath (pass this back in as xpath to list this subtheme's own contents)
-            * theme_path (human-readable breadcrumb of ancestor theme titles, e.g. "Database by themes > Economy and finance")
+            * theme_path (human-readable breadcrumb including this subtheme itself, e.g. "Database by themes > Economy and finance")
 
         tables is a list of dictionaries, with keys including:
             * title (a descriptive title)
             * code (a short identifier)
             * xpath (pass this back in as xpath to list a table's own nested tables, if any)
-            * theme_path (human-readable breadcrumb of ancestor theme titles, e.g. "Database by themes > Economy and finance")
+            * theme_path (human-readable breadcrumb including this table itself, e.g. "Database by themes > Economy and finance > Some table title")
             * lastUpdate
             * lastModified
             * dataStart
