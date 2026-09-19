@@ -75,20 +75,39 @@ def _child_path(theme_path, tag, code):
 
 
 def _resolve_node(root, theme_path):
+    """Resolve theme_path to its node, plus the English titles of each ancestor along the way."""
     if not theme_path:
-        return root
-    node = root.find(theme_path, NS)
-    if node is None:
-        raise ValueError(f"No node found at theme_path: {theme_path!r}")
-    return node
+        return root, []
+    node = root
+    ancestor_titles = []
+    for i, segment in enumerate(theme_path.split("/nt:children/")):
+        query = segment if i == 0 else f"nt:children/{segment}"
+        node = node.find(query, NS)
+        if node is None:
+            raise ValueError(f"No node found at theme_path: {theme_path!r}")
+        ancestor_titles.append(_text_en(node, "title"))
+    return node, ancestor_titles
 
 
-def _table_row(leaf, path):
+def _theme_path_str(ancestor_titles):
+    return " > ".join(ancestor_titles)
+
+
+def _subtheme_row(branch, path, ancestor_titles):
+    return {
+        "title": _text_en(branch, "title"),
+        "path": path,
+        "theme_path": _theme_path_str(ancestor_titles),
+    }
+
+
+def _table_row(leaf, path, ancestor_titles):
     return {
         "title": _text_en(leaf, "title"),
         "code": _text(leaf, "code"),
         "type": leaf.attrib.get("type"),
         "path": path,
+        "theme_path": _theme_path_str(ancestor_titles),
         "lastUpdate": _text(leaf, "lastUpdate"),
         "lastModified": _text(leaf, "lastModified"),
         "dataStart": _text(leaf, "dataStart"),
@@ -109,14 +128,18 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
             empty string to list the top-level themes at the document root.
 
     Returns:
-        Dictionary with keys "subtheme_paths" and/or "tables" (a table node may have children with more specific data).
+        Dictionary with keys "subthemes" and/or "tables" (a table node may have children with more specific data).
 
-        subtheme_paths is a list of paths from the document root node to each individual subtheme.
+        subthemes is a list of dictionaries, with keys:
+            * title (a descriptive title)
+            * path (pass this back in as theme_path to list this subtheme's own contents)
+            * theme_path (human-readable breadcrumb of ancestor theme titles, e.g. "Database by themes > Economy and finance")
 
         tables is a list of dictionaries, with keys including:
             * title (a descriptive title)
             * code (a short identifier)
             * path (pass this back in as theme_path to list a table's own nested tables, if any)
+            * theme_path (human-readable breadcrumb of ancestor theme titles, e.g. "Database by themes > Economy and finance")
             * lastUpdate
             * lastModified
             * dataStart
@@ -131,7 +154,7 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
         logger.info(f"Called list_eurostat_toc_contents with theme_path = {theme_path}")
 
     root = _toc_root()
-    node = _resolve_node(root, theme_path)
+    node, ancestor_titles = _resolve_node(root, theme_path)
 
     is_root = node is root
     branches = root.findall("nt:branch", NS) if is_root else node.findall("nt:children/nt:branch", NS)
@@ -139,11 +162,13 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
 
     result = {}
     if branches:
-        result["subtheme_paths"] = [
-            _child_path(theme_path, "branch", _text(branch, "code")) for branch in branches
+        result["subthemes"] = [
+            _subtheme_row(branch, _child_path(theme_path, "branch", _text(branch, "code")), ancestor_titles)
+            for branch in branches
         ]
     if leaves:
         result["tables"] = [
-            _table_row(leaf, _child_path(theme_path, "leaf", _text(leaf, "code"))) for leaf in leaves
+            _table_row(leaf, _child_path(theme_path, "leaf", _text(leaf, "code")), ancestor_titles)
+            for leaf in leaves
         ]
     return result
