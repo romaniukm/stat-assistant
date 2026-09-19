@@ -69,22 +69,22 @@ def _metadata_link(node):
     return el.text if el is not None else None
 
 
-def _child_path(theme_path, tag, code):
+def _child_path(xpath, tag, code):
     segment = f"nt:{tag}[nt:code='{code}']"
-    return f"{theme_path}/nt:children/{segment}" if theme_path else segment
+    return f"{xpath}/nt:children/{segment}" if xpath else segment
 
 
-def _resolve_node(root, theme_path):
-    """Resolve theme_path to its node, plus the English titles of each ancestor along the way."""
-    if not theme_path:
+def _resolve_node(root, xpath):
+    """Resolve xpath to its node, plus the English titles of each ancestor along the way."""
+    if not xpath:
         return root, []
     node = root
     ancestor_titles = []
-    for i, segment in enumerate(theme_path.split("/nt:children/")):
+    for i, segment in enumerate(xpath.split("/nt:children/")):
         query = segment if i == 0 else f"nt:children/{segment}"
         node = node.find(query, NS)
         if node is None:
-            raise ValueError(f"No node found at theme_path: {theme_path!r}")
+            raise ValueError(f"No node found at xpath: {xpath!r}")
         ancestor_titles.append(_text_en(node, "title"))
     return node, ancestor_titles
 
@@ -93,20 +93,20 @@ def _theme_path_str(ancestor_titles):
     return " > ".join(ancestor_titles)
 
 
-def _subtheme_row(branch, path, ancestor_titles):
+def _subtheme_row(branch, xpath, ancestor_titles):
     return {
         "title": _text_en(branch, "title"),
-        "path": path,
+        "xpath": xpath,
         "theme_path": _theme_path_str(ancestor_titles),
     }
 
 
-def _table_row(leaf, path, ancestor_titles):
+def _table_row(leaf, xpath, ancestor_titles):
     return {
         "title": _text_en(leaf, "title"),
         "code": _text(leaf, "code"),
         "type": leaf.attrib.get("type"),
-        "path": path,
+        "xpath": xpath,
         "theme_path": _theme_path_str(ancestor_titles),
         "lastUpdate": _text(leaf, "lastUpdate"),
         "lastModified": _text(leaf, "lastModified"),
@@ -121,10 +121,10 @@ def _table_row(leaf, path, ancestor_titles):
 
 
 @tool
-def list_eurostat_toc_contents(theme_path: str) -> dict:
+def list_eurostat_toc_contents(xpath: str) -> dict:
     """List contents of a theme path (which may include sub-themes and/or individual tables)
     Args:
-        theme_path: XPath specifying a node in the Eurostat XML tree. Pass an
+        xpath: XPath specifying a node in the Eurostat XML tree. Pass an
             empty string to list the top-level themes at the document root.
 
     Returns:
@@ -132,13 +132,13 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
 
         subthemes is a list of dictionaries, with keys:
             * title (a descriptive title)
-            * path (pass this back in as theme_path to list this subtheme's own contents)
+            * xpath (pass this back in as xpath to list this subtheme's own contents)
             * theme_path (human-readable breadcrumb of ancestor theme titles, e.g. "Database by themes > Economy and finance")
 
         tables is a list of dictionaries, with keys including:
             * title (a descriptive title)
             * code (a short identifier)
-            * path (pass this back in as theme_path to list a table's own nested tables, if any)
+            * xpath (pass this back in as xpath to list a table's own nested tables, if any)
             * theme_path (human-readable breadcrumb of ancestor theme titles, e.g. "Database by themes > Economy and finance")
             * lastUpdate
             * lastModified
@@ -151,10 +151,10 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
             * metadata (a link to an html document explaining more about the data in the table)
     """
     if LOG_TOOL_CALLS:
-        logger.info(f"Called list_eurostat_toc_contents with theme_path = {theme_path}")
+        logger.info(f"Called list_eurostat_toc_contents with xpath = {xpath}")
 
     root = _toc_root()
-    node, ancestor_titles = _resolve_node(root, theme_path)
+    node, ancestor_titles = _resolve_node(root, xpath)
 
     is_root = node is root
     branches = root.findall("nt:branch", NS) if is_root else node.findall("nt:children/nt:branch", NS)
@@ -163,12 +163,12 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
     result = {}
     if branches:
         result["subthemes"] = [
-            _subtheme_row(branch, _child_path(theme_path, "branch", _text(branch, "code")), ancestor_titles)
+            _subtheme_row(branch, _child_path(xpath, "branch", _text(branch, "code")), ancestor_titles)
             for branch in branches
         ]
     if leaves:
         result["tables"] = [
-            _table_row(leaf, _child_path(theme_path, "leaf", _text(leaf, "code")), ancestor_titles)
+            _table_row(leaf, _child_path(xpath, "leaf", _text(leaf, "code")), ancestor_titles)
             for leaf in leaves
         ]
     return result
