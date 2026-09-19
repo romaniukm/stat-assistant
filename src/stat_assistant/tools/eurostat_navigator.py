@@ -10,6 +10,7 @@ from langchain.tools import tool
 from stat_assistant.constants import (
     EUROSTAT_TOC_CACHE_MAX_AGE_SECONDS,
     EUROSTAT_TOC_URL,
+    LOG_TOOL_CALLS,
 )
 from stat_assistant.constants import (
     EUROSTAT_TOC_NS as NS,
@@ -126,6 +127,9 @@ def list_eurostat_toc_contents(theme_path: str) -> dict:
             * shortDescription
             * metadata (a link to an html document explaining more about the data in the table)
     """
+    if LOG_TOOL_CALLS:
+        logger.info(f"Called list_eurostat_toc_contents with theme_path = {theme_path}")
+
     root = _toc_root()
     node = _resolve_node(root, theme_path)
 

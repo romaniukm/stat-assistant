@@ -1,5 +1,8 @@
 from pathlib import Path
 
+LOG_TOOL_CALLS = True
+
+# Eurostat table of contents specifics
 EUROSTAT_TOC_URL = "https://ec.europa.eu/eurostat/api/dissemination/catalogue/toc/xml"
 EUROSTAT_TOC_NS = {"nt": "urn:eu.europa.ec.eurostat.navtree"}
 EUROSTAT_TOC_XML_PATH = Path(__file__).resolve().parents[2] / "data" / "Eurostat" / "table_of_contents.xml"
