@@ -97,6 +97,7 @@ def _subtheme_row(branch, xpath, ancestor_titles):
     title = _text_en(branch, "title")
     return {
         "title": title,
+        "code": _text(branch, "code"),
         "xpath": xpath,
         "theme_path": _theme_path_str(ancestor_titles, title),
     }
@@ -134,6 +135,7 @@ def list_eurostat_toc_contents(xpath: str) -> dict:
 
         subthemes is a list of dictionaries, with keys:
             * title (a descriptive title)
+            * code (a short identifier)
             * xpath (pass this back in as xpath to list this subtheme's own contents)
             * theme_path (human-readable breadcrumb including this subtheme itself, e.g. "Database by themes > Economy and finance")
 
