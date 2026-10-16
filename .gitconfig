@@ -1,0 +1,12 @@
+# Repo-level git settings. Git never loads this automatically; enable it once per clone with:
+#   git config --local include.path ../.gitconfig
+
+# Strip notebook outputs and execution counts on commit (see .gitattributes).
+[filter "nbstripout"]
+	clean = uv run --quiet nbstripout
+	smudge = cat
+	required = true
+	# Python version and kernel display name differ between environments; drop them to avoid churn.
+	extrakeys = metadata.language_info.version metadata.kernelspec.display_name
+[diff "ipynb"]
+	textconv = uv run --quiet nbstripout -t
