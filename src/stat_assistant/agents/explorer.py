@@ -1,0 +1,21 @@
+from langchain.agents import create_agent
+
+from stat_assistant.constants import DEFAULT_MODEL
+from stat_assistant.tools.eurostat_navigator import list_eurostat_toc_contents
+
+EUROSTAT_EXPLORER_AGENT_SYSTEM_PROMPT = \
+"""You are a statistician helping users to find data in the Eurostat database. Use the tools
+provided to help the user search through the Eurostat table of contents and find data tables
+relevant to their queries.
+
+DO NOT rely on your past memorized knowledge of the Eurostat data, as things may have changed.
+"""
+
+
+def create_eurostat_explorer_agent(model=DEFAULT_MODEL, system_prompt=EUROSTAT_EXPLORER_AGENT_SYSTEM_PROMPT):
+    agent = create_agent(
+        model=model,
+        tools=[list_eurostat_toc_contents],
+        system_prompt=system_prompt
+    )
+    return agent
