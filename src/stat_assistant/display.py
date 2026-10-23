@@ -8,6 +8,7 @@ and updated in place when its result arrives.
 
 import html
 import json
+import re
 
 from IPython.display import HTML, Markdown, display
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -33,6 +34,20 @@ def _describe_result(data):
         return ", ".join(counts)
     if isinstance(data, dict) and not data:
         return "empty"
+    return None
+
+
+def _describe_text_result(content):
+    """Short description of a plain-text tool result (e.g. Eurostat metadata), for the collapsed summary line."""
+    if not isinstance(content, str):
+        return None
+    if content.startswith("# Short reference metadata"):
+        return f"short metadata, {len(content):,} chars"
+    if content.startswith("# Full reference metadata"):
+        return f"full metadata, {len(content):,} chars"
+    if content.startswith("No short metadata"):
+        full_size = re.search(r"about ([\d,]+) characters", content)
+        return f"no short metadata (full: {full_size.group(1)} chars)" if full_size else "no short metadata"
     return None
 
 
@@ -86,7 +101,8 @@ def _render_result_body(content):
         return _render_toc_contents(data)
     if data is not None:
         return f"<pre>{html.escape(json.dumps(data, indent=2, ensure_ascii=False))}</pre>"
-    return f"<pre>{html.escape(str(content))}</pre>"
+    # pre-wrap keeps line breaks but wraps long lines, e.g. single-line paragraphs of Markdown text
+    return f"<pre style='white-space: pre-wrap'>{html.escape(str(content))}</pre>"
 
 
 def _render_tool_call(tool_call, result=None):
@@ -95,7 +111,7 @@ def _render_tool_call(tool_call, result=None):
         return HTML(f"<div>{call} <i>⏳ waiting for result…</i></div>")
 
     status = "❌ " if result.status == "error" else ""
-    description = _describe_result(_parse_json(result.content))
+    description = _describe_result(_parse_json(result.content)) or _describe_text_result(result.content)
     suffix = f" → {status}{html.escape(description)}" if description else f" → {status}result"
     return HTML(
         f"<details><summary>{call}{suffix}</summary>"
