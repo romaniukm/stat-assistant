@@ -17,7 +17,7 @@ from stat_assistant.constants import (
 from stat_assistant.constants import (
     EUROSTAT_TOC_NS as NS,
 )
-from stat_assistant.tools.eurostat_navigator import _toc_root
+from stat_assistant.tools.eurostat.table_of_contents import _toc_root
 
 logger = logging.getLogger("eurostat_metadata.py")
 

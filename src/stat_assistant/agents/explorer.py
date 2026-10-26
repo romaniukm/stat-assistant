@@ -1,8 +1,8 @@
 from langchain.agents import create_agent
 
 from stat_assistant.constants import DEFAULT_MODEL
-from stat_assistant.tools.eurostat_metadata import fetch_eurostat_table_metadata
-from stat_assistant.tools.eurostat_navigator import list_eurostat_toc_contents
+from stat_assistant.tools.eurostat.metadata import fetch_eurostat_table_metadata
+from stat_assistant.tools.eurostat.table_of_contents import list_eurostat_toc_contents
 
 EUROSTAT_EXPLORER_AGENT_SYSTEM_PROMPT = \
 """You are a statistician helping users to find data in the Eurostat database. Use the tools
