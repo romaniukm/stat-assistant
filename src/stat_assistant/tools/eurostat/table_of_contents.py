@@ -1,7 +1,4 @@
 import logging
-import shutil
-import time
-import urllib.request
 import xml.etree.ElementTree as ET
 from functools import lru_cache
 
@@ -18,29 +15,9 @@ from stat_assistant.constants import (
 from stat_assistant.constants import (
     EUROSTAT_TOC_XML_PATH as TOC_XML_PATH,
 )
+from stat_assistant.tools.eurostat._cache import ensure_cached
 
 logger = logging.getLogger("eurostat_navigator.py")
-
-
-def _download_toc():
-    logger.info("Downloading Eurostat table of contents from %s", EUROSTAT_TOC_URL)
-    TOC_XML_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = TOC_XML_PATH.with_suffix(".xml.tmp")
-    with urllib.request.urlopen(EUROSTAT_TOC_URL, timeout=60) as response, open(tmp_path, "wb") as f:
-        shutil.copyfileobj(response, f)
-    tmp_path.replace(TOC_XML_PATH)  # atomic swap so a failed download never corrupts the cache
-
-
-def _ensure_toc_cache():
-    if not TOC_XML_PATH.exists():
-        _download_toc()
-        return
-    if time.time() - TOC_XML_PATH.stat().st_mtime <= EUROSTAT_TOC_CACHE_MAX_AGE_SECONDS:
-        return
-    try:
-        _download_toc()
-    except OSError:
-        logger.warning("Failed to refresh Eurostat TOC cache; using stale copy at %s", TOC_XML_PATH)
 
 
 @lru_cache(maxsize=1)
@@ -50,7 +27,7 @@ def _parse_toc(cache_mtime):
 
 
 def _toc_root():
-    _ensure_toc_cache()
+    ensure_cached(EUROSTAT_TOC_URL, TOC_XML_PATH, EUROSTAT_TOC_CACHE_MAX_AGE_SECONDS)
     return _parse_toc(TOC_XML_PATH.stat().st_mtime)
 
 

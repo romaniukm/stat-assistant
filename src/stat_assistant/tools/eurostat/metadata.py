@@ -1,8 +1,5 @@
 import logging
-import shutil
-import time
 import urllib.parse
-import urllib.request
 from functools import lru_cache
 
 from bs4 import BeautifulSoup
@@ -17,6 +14,7 @@ from stat_assistant.constants import (
 from stat_assistant.constants import (
     EUROSTAT_TOC_NS as NS,
 )
+from stat_assistant.tools.eurostat._cache import ensure_cached
 from stat_assistant.tools.eurostat.table_of_contents import _toc_root
 
 logger = logging.getLogger("eurostat_metadata.py")
@@ -45,26 +43,10 @@ def _html_links(toc_root):
     return links
 
 
-def _download(url, path):
-    logger.info("Downloading Eurostat metadata from %s", url)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    with urllib.request.urlopen(url, timeout=60) as response, open(tmp_path, "wb") as f:
-        shutil.copyfileobj(response, f)
-    tmp_path.replace(path)  # atomic swap so a failed download never corrupts the cache
-
-
 def _ensure_page_cache(url):
     # e.g. "https://ec.europa.eu/eurostat/cache/metadata/en/irt_euryld_esms.htm"
     path = EUROSTAT_METADATA_CACHE_DIR / urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
-    if not path.exists():
-        _download(url, path)
-    elif time.time() - path.stat().st_mtime > EUROSTAT_METADATA_CACHE_MAX_AGE_SECONDS:
-        try:
-            _download(url, path)
-        except OSError:
-            logger.warning("Failed to refresh Eurostat metadata cache; using stale copy at %s", path)
-    return path
+    return ensure_cached(url, path, EUROSTAT_METADATA_CACHE_MAX_AGE_SECONDS)
 
 
 class _EurostatMarkdownConverter(MarkdownConverter):
