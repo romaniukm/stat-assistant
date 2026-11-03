@@ -12,5 +12,33 @@ EUROSTAT_TOC_CACHE_MAX_AGE_SECONDS = 24 * 60 * 60
 EUROSTAT_METADATA_CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "Eurostat" / "metadata_html"
 EUROSTAT_METADATA_CACHE_MAX_AGE_SECONDS = 24 * 60 * 60
 
+# Eurostat SDMX 3.0 API, used for everything about a single dataset: its structure, available values and data
+EUROSTAT_SDMX_API_URL = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/3.0"
+EUROSTAT_SDMX_NS = {
+    "s": "http://www.sdmx.org/resources/sdmxml/schemas/v3_0/structure",
+    "c": "http://www.sdmx.org/resources/sdmxml/schemas/v3_0/common",
+}
+
+# Dataset structure (dimensions and labels) and data constraint (values actually present), two XML files per dataset
+EUROSTAT_STRUCTURE_CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "Eurostat" / "structure"
+EUROSTAT_STRUCTURE_CACHE_MAX_AGE_SECONDS = 24 * 60 * 60
+# Values listed per dimension when all dimensions are described (the first ones, in Eurostat's order)
+EUROSTAT_OVERVIEW_VALUES_PER_DIMENSION = 30
+# Most values listed for one dimension, when it is asked for by name or searched; beyond this the agent has to search
+EUROSTAT_MAX_VALUES_PER_DIMENSION = 200
+
+# Eurostat data (SDMX-CSV 2.0 responses from the SDMX 3.0 API), one file per distinct query
+EUROSTAT_DATA_CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "Eurostat" / "data_csv"
+EUROSTAT_DATA_CACHE_MAX_AGE_SECONDS = 24 * 60 * 60
+# Requests that could return more rows than this are refused before downloading, with advice on narrowing them
+EUROSTAT_FETCH_MAX_ROWS = 100_000
+# Rows of a fetched table shown to the model; the full table stays in Python
+EUROSTAT_FETCH_PREVIEW_ROWS = 50
+
+# Charts made by the plot tool
+PLOTS_DIR = Path(__file__).resolve().parents[2] / "data" / "plots"
+# Also return the chart to the model as an image, so it can check what it drew
+PLOT_RETURN_IMAGE = True
+
 # Default model to use
 DEFAULT_MODEL = "google_genai:gemini-3.5-flash-lite"
