@@ -221,3 +221,6 @@ __marimo__/
 
 # Downloaded/processed data
 /data/
+
+# Notebooks are kept private for now
+/notebooks/
