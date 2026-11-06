@@ -39,6 +39,12 @@ EUROSTAT_FETCH_PREVIEW_ROWS = 50
 PLOTS_DIR = Path(__file__).resolve().parents[2] / "data" / "plots"
 # Also return the chart to the model as an image, so it can check what it drew
 PLOT_RETURN_IMAGE = True
+# Most series on one chart: the colour palette keeps 8 distinguishable when only neighbours in the order touch,
+# as in line and bar charts, but only 3 when any two can touch, as in scatter charts
+PLOT_MAX_SERIES = 8
+PLOT_MAX_SCATTER_SERIES = 3
+# Most bars on one chart; beyond this they are too thin to read
+PLOT_MAX_BARS = 60
 
 # Default model to use
 DEFAULT_MODEL = "google_genai:gemini-3.5-flash-lite"
