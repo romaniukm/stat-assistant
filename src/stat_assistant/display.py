@@ -2,8 +2,9 @@
 
 Each tool call is rendered as one collapsible block: the call (tool name and args) in the
 summary line, its result inside. Calls are paired with their results via `tool_call_id`, so
-parallel tool calls render correctly. A call's block is displayed as soon as the call is made
-and updated in place when its result arrives.
+parallel tool calls render correctly. While streaming, a short line is shown as soon as a call
+is made, and the block follows when its result arrives. Outputs are only ever added, never
+updated in place.
 """
 
 import html
@@ -243,7 +244,8 @@ def _render_result_body(tool_name, text, data, images):
 def _render_tool_call(tool_call, result=None):
     call = f"🔧 <b>{html.escape(tool_call['name'])}</b>(<code>{html.escape(_format_args(tool_call['args']))}</code>)"
     if result is None:
-        return HTML(f"<div>{call} <i>⏳ waiting for result…</i></div>")
+        # Stays in the transcript after the result arrives, so it says what happened rather than "waiting"
+        return HTML(f"<div>{call} <i>⏳ called</i></div>")
 
     text = _result_text(result.content)
     data = _parse_json(text)
@@ -269,10 +271,16 @@ class AgentTranscript:
         transcript = AgentTranscript()
         for chunk in agent.stream(...):
             transcript.add_chunk(chunk)
+
+    Each tool call gets a short line as soon as it is made, then a block when its result arrives.
+
+    answered_call_ids: IDs of tool calls whose results are known to follow, so they don't need the short line
+    first. Used by show_messages, which has the whole conversation; empty while streaming.
     """
 
-    def __init__(self):
-        self._pending = {}  # tool_call_id -> (tool_call, display handle)
+    def __init__(self, answered_call_ids=()):
+        self._answered_call_ids = set(answered_call_ids)
+        self._pending = {}  # tool_call_id -> tool_call, for calls whose result hasn't arrived yet
 
     def add_chunk(self, chunk):
         """Add one chunk from `agent.stream(..., stream_mode="updates")`."""
@@ -287,23 +295,24 @@ class AgentTranscript:
             if message.text:
                 display(Markdown(message.text))
             for tool_call in message.tool_calls:
-                handle = display(_render_tool_call(tool_call), display_id=True)
-                self._pending[tool_call["id"]] = (tool_call, handle)
+                if tool_call["id"] not in self._answered_call_ids:
+                    display(_render_tool_call(tool_call))
+                self._pending[tool_call["id"]] = tool_call
         elif isinstance(message, ToolMessage):
-            pending = self._pending.pop(message.tool_call_id, None)
-            if pending is None:
+            tool_call = self._pending.pop(message.tool_call_id, None)
+            if tool_call is None:
                 # No matching call seen (e.g. transcript started mid-conversation).
-                orphan_call = {"name": message.name or "unknown tool", "args": {}}
-                display(_render_tool_call(orphan_call, message))
-            else:
-                tool_call, handle = pending
-                handle.update(_render_tool_call(tool_call, message))
+                tool_call = {"name": message.name or "unknown tool", "args": {}}
+            display(_render_tool_call(tool_call, message))
         else:
             message.pretty_print()
 
 
 def show_messages(messages):
     """Render a complete list of messages, e.g. `result["messages"]` from `agent.invoke`."""
-    transcript = AgentTranscript()
+    # Calls with a result in the list are shown once, as a block where the result is; any other call gets its
+    # short line in its own place, so the transcript stays in order
+    answered = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
+    transcript = AgentTranscript(answered_call_ids=answered)
     for message in messages:
         transcript.add(message)
