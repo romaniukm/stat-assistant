@@ -34,6 +34,8 @@ EUROSTAT_DATA_CACHE_MAX_AGE_SECONDS = 24 * 60 * 60
 EUROSTAT_FETCH_MAX_ROWS = 100_000
 # Rows of a fetched table shown to the model; the full table stays in Python
 EUROSTAT_FETCH_PREVIEW_ROWS = 50
+# Values listed for each flag in a fetch result (e.g. which values are provisional); beyond this only a count is given
+EUROSTAT_FETCH_FLAGGED_VALUES_LISTED = 20
 
 # Charts made by the plot tool
 PLOTS_DIR = Path(__file__).resolve().parents[2] / "data" / "plots"

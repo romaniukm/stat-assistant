@@ -12,6 +12,7 @@ from langchain.tools import tool
 from stat_assistant.constants import (
     EUROSTAT_DATA_CACHE_DIR,
     EUROSTAT_DATA_CACHE_MAX_AGE_SECONDS,
+    EUROSTAT_FETCH_FLAGGED_VALUES_LISTED,
     EUROSTAT_FETCH_MAX_ROWS,
     EUROSTAT_FETCH_PREVIEW_ROWS,
     EUROSTAT_SDMX_API_URL,
@@ -22,6 +23,11 @@ from stat_assistant.tools.eurostat.dimensions import (
     CODE_PATTERN,
     TIME_DIMENSION,
     _get_table_structure,
+)
+from stat_assistant.tools.eurostat.filters import (
+    DimensionFilter,
+    filters_by_dimension,
+    format_filters,
 )
 
 logger = logging.getLogger("eurostat/data.py")
@@ -99,7 +105,7 @@ def _too_big_message(code, dimensions, filters, counts, periods, max_rows):
         lines.append(f"  * {TIME_DIMENSION} ({len(periods)} periods, {periods[0]} to {periods[-1]}); use start_period/end_period")
     if unfiltered:
         example = {dim: [next(iter(dimensions[dim]["values"]))] for dim in unfiltered[:2]}
-        lines.append(f"For example, add filters={example}.")
+        lines.append(f"For example, add filters={format_filters(example)}.")
     return "\n".join(lines)
 
 
@@ -152,6 +158,13 @@ def _preview(table):
     return table.head(EUROSTAT_FETCH_PREVIEW_ROWS), note
 
 
+def _value_name(row, varying):
+    """A short name for one value of the table, e.g. "DE 2023": the codes of the varying dimensions, then the period."""
+    parts = [str(row[dimension]) for dimension in varying]
+    parts.append(str(row[TIME_DIMENSION]))
+    return " ".join(parts)
+
+
 def _summary(handle, code, table_structure, table, url):
     dimensions = table_structure["dimensions"]
     fixed, varying = {}, {}
@@ -169,6 +182,14 @@ def _summary(handle, code, table_structure, table, url):
     flags = {}
     for flag, count in table["OBS_FLAG"][table["OBS_FLAG"] != ""].value_counts().items():
         flags[flag] = {"meaning": table_structure["flags"].get(flag), "count": int(count)}
+        # Which values have the flag, so the agent doesn't have to work it out from the preview (or guess, when
+        # the preview leaves rows out)
+        flagged_rows = table[table["OBS_FLAG"] == flag]
+        listed_rows = flagged_rows.head(EUROSTAT_FETCH_FLAGGED_VALUES_LISTED)
+        names = [_value_name(row, varying) for _, row in listed_rows.iterrows()]
+        flags[flag]["values"] = names
+        if count > len(names):
+            flags[flag]["values_not_listed"] = int(count - len(names))
 
     columns = [*varying, TIME_DIMENSION, "OBS_VALUE", "OBS_FLAG"]
     preview, preview_note = _preview(table)
@@ -199,7 +220,7 @@ def _summary(handle, code, table_structure, table, url):
 @tool
 def fetch_eurostat_data(
     code: str,
-    filters: dict[str, list[str]] | None = None,
+    filters: list[DimensionFilter] | None = None,
     start_period: str | None = None,
     end_period: str | None = None,
 ) -> dict | str:
@@ -209,8 +230,9 @@ def fetch_eurostat_data(
 
     Args:
         code: The dataset/table code, as returned in the "code" field by list_eurostat_toc_contents.
-        filters: Codes to keep for some dimensions, e.g. {"geo": ["DE", "FR"], "unit": ["CP_MEUR"]}. Dimensions
-            left out are not filtered. Filter as many dimensions as needed to keep the request small.
+        filters: Codes to keep for some dimensions, one item per dimension, e.g.
+            [{"dimension": "geo", "codes": ["DE", "FR"]}, {"dimension": "unit", "codes": ["CP_MEUR"]}].
+            Dimensions left out are not filtered. Filter as many dimensions as needed to keep the request small.
         start_period: The first time period to include, e.g. "2010", "2010-Q1" or "2010-01". A year also covers
             the quarters/months in it.
         end_period: The last time period to include, in the same formats.
@@ -224,8 +246,10 @@ def fetch_eurostat_data(
             * time_range (first, last, and number of periods)
             * fixed_dimensions (dimensions with a single value in this data, with its code and label)
             * varying_dimensions (dimensions with several values, mapping each code to its label)
-            * flags (each observation flag present, e.g. "p", with its meaning and how many values have it;
-              "b" marks a break in the time series)
+            * flags (each observation flag present, e.g. "p", with its meaning, how many values have it, and
+              which values they are, named by their varying dimension codes and period, e.g. "DE 2023";
+              values_not_listed says how many more have it, if not all are listed. "b" marks a break in the
+              time series)
             * preview (columns and the first rows of the data: varying dimensions, TIME_PERIOD, OBS_VALUE,
               OBS_FLAG; each series together, oldest to newest)
             * rows_not_shown (if the preview leaves rows out: how many)
@@ -252,7 +276,7 @@ def fetch_eurostat_data(
         return unknown_code_msg
     dimensions = table_structure["dimensions"]
 
-    filters, error = _resolve_filters(code, dimensions, filters or {})
+    filters, error = _resolve_filters(code, dimensions, filters_by_dimension(filters))
     if error:
         return error
     start_period = start_period.strip() if start_period else None

@@ -25,6 +25,11 @@ from stat_assistant.constants import (
 )
 from stat_assistant.tools.eurostat.data import _DATASETS
 from stat_assistant.tools.eurostat.dimensions import TIME_DIMENSION
+from stat_assistant.tools.eurostat.filters import (
+    DimensionFilter,
+    filters_by_dimension,
+    format_filters,
+)
 
 logger = logging.getLogger("eurostat/plot.py")
 
@@ -100,7 +105,7 @@ def _several_values_message(table, x_dimension, series_by):
         [
             "Each point on the chart must have one value, but these dimensions still have several:",
             *lines,
-            f"Choose one value of each, e.g. filters={example}, or use one of them as series_by.",
+            f"Choose one value of each, e.g. filters={format_filters(example)}, or use one of them as series_by.",
         ]
     )
 
@@ -367,7 +372,7 @@ def plot_eurostat_data(
     kind: Literal["line", "bar", "scatter"] = "line",
     x_dimension: str = TIME_DIMENSION,
     series_by: str | None = None,
-    filters: dict[str, list[str]] | None = None,
+    filters: list[DimensionFilter] | None = None,
     title: str | None = None,
     y_label: str | None = None,
 ) -> list | str:
@@ -377,9 +382,9 @@ def plot_eurostat_data(
     several values for such a dimension, use filters to choose one. For example, with GDP data that has several
     countries, years, units ("unit") and national accounts items ("na_item"):
     - To compare countries over time: x_dimension="TIME_PERIOD", series_by="geo",
-      filters={"unit": ["CP_MEUR"], "na_item": ["B1GQ"]}.
-    - To compare countries in one year: kind="bar", x_dimension="geo",
-      filters={"unit": ["CP_MEUR"], "na_item": ["B1GQ"], "TIME_PERIOD": ["2024"]}.
+      filters=[{"dimension": "unit", "codes": ["CP_MEUR"]}, {"dimension": "na_item", "codes": ["B1GQ"]}].
+    - To compare countries in one year: kind="bar", x_dimension="geo", and the same filters plus
+      {"dimension": "TIME_PERIOD", "codes": ["2024"]}.
 
     Args:
         handle: The handle returned by fetch_eurostat_data, e.g. "ds_1".
@@ -388,8 +393,8 @@ def plot_eurostat_data(
         x_dimension: The dimension for the x axis, e.g. "TIME_PERIOD", "geo" or "age".
         series_by: The dimension with one line, set of bars or set of points per value, e.g. "geo". Leave it out
             for a single series. Line and bar charts can have up to 8 series, scatter charts up to 3.
-        filters: Codes to keep for some dimensions of the fetched data, e.g. {"unit": ["CP_MEUR"]} or
-            {"TIME_PERIOD": ["2024"]}.
+        filters: Codes to keep for some dimensions of the fetched data, one item per dimension, e.g.
+            [{"dimension": "unit", "codes": ["CP_MEUR"]}] or [{"dimension": "TIME_PERIOD", "codes": ["2024"]}].
         title: The chart title. Defaults to the dataset's title.
         y_label: The label of the y axis. Defaults to the name of the code in the "unit" dimension, e.g. "Current
             prices, million euro". If the data has no "unit" dimension, the axis has no label unless you set one.
@@ -412,7 +417,8 @@ def plot_eurostat_data(
     if kind not in ("line", "bar", "scatter"):
         return f"Unknown chart kind {kind!r}. Use 'line', 'bar' or 'scatter'."
 
-    table, error = _filter_table(entry["table"], filters or {})
+    filters = filters_by_dimension(filters)
+    table, error = _filter_table(entry["table"], filters)
     if error:
         return error
     table = table[table["OBS_VALUE"].notna()]
@@ -430,7 +436,12 @@ def plot_eurostat_data(
         return error
     # Values in different units can't share one axis: the scale of the largest would flatten the others
     if UNIT_DIMENSION in (x_dimension, series_by) and table[UNIT_DIMENSION].nunique() > 1:
-        return f"The values are in {table[UNIT_DIMENSION].nunique()} different units, which can't share an axis. Choose one with filters={{'unit': [...]}} and make a separate chart for each."
+        units = list(table[UNIT_DIMENSION].unique())
+        example = format_filters({UNIT_DIMENSION: [units[0]]})
+        return (
+            f"The values are in {len(units)} different units, which can't share an axis. "
+            f"Choose one with filters, e.g. filters={example}, and make a separate chart for each."
+        )
 
     series_count = table[series_by].nunique() if series_by else 1
     max_series = PLOT_MAX_SCATTER_SERIES if kind == "scatter" else PLOT_MAX_SERIES
