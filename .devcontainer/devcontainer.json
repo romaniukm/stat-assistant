@@ -1,0 +1,87 @@
+{
+  "name": "Stat Assistant Sandbox (dnsmasq firewall)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": {
+      "TZ": "${localEnv:TZ:Europe/Warsaw}",
+      "CLAUDE_CODE_VERSION": "latest"
+    }
+  },
+  // no-new-privileges: setuid programs (sudo, su, mount, ...) can't raise
+  // privileges, so nothing running as vscode can become root and remove the
+  // firewall. Root work is done from the host with `docker exec -u root`.
+  "runArgs": [
+    "--cap-add=NET_ADMIN",
+    "--security-opt=no-new-privileges"
+  ],
+  // Run the image's ENTRYPOINT, which applies the firewall and stops the
+  // container if that fails, instead of VS Code's own keep-alive loop.
+  "overrideCommand": false,
+  // A small init process as PID 1, so `docker stop` doesn't wait 10 seconds
+  // for `sleep infinity`, which ignores SIGTERM.
+  "init": true,
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "charliermarsh.ruff",
+        "ms-python.python",
+        "ms-python.vscode-python-envs",
+        "ms-toolsai.jupyter"
+      ],
+      "settings": {
+        // Don't let git in VS Code terminals (including Claude Code's) ask VS
+        // Code for your GitHub sign-in. Pushes from the container then fail
+        // with an authentication error; push from the host instead.
+        "git.terminalAuthentication": false
+      }
+    }
+  },
+  // The Claude Code login, settings and memory, and the shell history, live in
+  // these two volumes. Their names match what ${devcontainerId} produced for
+  // this folder and config path; they are written out so that a copy of this
+  // config in another folder (for testing, say) reuses them instead of
+  // silently starting with new, empty volumes.
+  //
+  // The read-only bind mounts cover files that run with more privilege than
+  // the container, or outside it, so nothing in the container can change them:
+  // the container setup (built and run as root at the next rebuild; every bind
+  // source must exist, or the container won't start), and the
+  // git settings and hooks that git on the host also runs (filters, diff
+  // drivers, core.fsmonitor, core.hooksPath, ...). Edit them on the host; a
+  // change to a single-file mount (.gitconfig, .git/config) shows up in the
+  // container after a restart, because editors and git replace the file.
+  "mounts": [
+    "source=claude-code-bashhistory-0gmd9vnhp0ggv7clo1ak517k28s4jsqpslnensdjuubt75vlb070,target=/commandhistory,type=volume",
+    "source=claude-code-config-0gmd9vnhp0ggv7clo1ak517k28s4jsqpslnensdjuubt75vlb070,target=/home/vscode/.claude,type=volume",
+    "source=${localWorkspaceFolder}/.devcontainer,target=/workspaces/${localWorkspaceFolderBasename}/.devcontainer,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.gitconfig,target=/workspaces/${localWorkspaceFolderBasename}/.gitconfig,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.git/config,target=/workspaces/${localWorkspaceFolderBasename}/.git/config,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.git/hooks,target=/workspaces/${localWorkspaceFolderBasename}/.git/hooks,type=bind,readonly"
+  ],
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+  },
+  // The Gemini key is the only host credential passed in on purpose.
+  // SSH_AUTH_SOCK is blanked so tools don't find the SSH agent VS Code
+  // forwards; postAttachCommand below removes the socket itself.
+  "remoteEnv": {
+    "GEMINI_API_KEY": "${localEnv:GEMINI_API_KEY}",
+    "SSH_AUTH_SOCK": ""
+  },
+  "remoteUser": "vscode",
+  // .git/config is read-only in here, so the include can only be checked, not
+  // added. It is already set in this clone.
+  "postCreateCommand": "git config --local --get include.path >/dev/null || { echo 'Run on the host: git config --local include.path ../.gitconfig' >&2; exit 1; }",
+  // The container counts as started as soon as the entrypoint begins, so wait
+  // until the firewall script reports success before VS Code opens terminals
+  // or starts extensions. The timeout turns a hung script into a visible error.
+  "postStartCommand": "timeout 60 sh -c 'until [ -f /run/firewall-ready ]; do sleep 1; done' || { echo 'firewall not ready after 60 seconds; see the container log' >&2; exit 1; }",
+  "waitFor": "postStartCommand",
+  // VS Code forwards your host's SSH agent through a socket in /tmp on every
+  // attach. Blanking SSH_AUTH_SOCK only hides it, so delete the socket: once
+  // its file is gone, nothing can connect to it. This is a workaround, with a
+  // short window after each attach; starting VS Code on the host without an
+  // agent (SSH_AUTH_SOCK= code) avoids the forwarding altogether.
+  "postAttachCommand": "rm -f /tmp/vscode-ssh-auth-*.sock"
+}
