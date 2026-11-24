@@ -4,13 +4,13 @@ Agentic AI assistant for exploring statistical data
 
 ## About
 
-Looking up official statistical data on a particular topic can be a bit of a headache. Although many institutions provide web interfaces for browsing their databases, just looking though the available topics can turn into a challenge for someone unfamiliar with the jargon. 
+Looking up official statistical data on a particular topic can be a bit of a headache. Although many institutions provide web interfaces for browsing their databases, just looking through the available topics can turn into a challenge for someone unfamiliar with the jargon.
 
-To address this problem, this project makes the databases accessible by AI-based prompting. As a bonus, it is also possible to tell the AI what to do with the data that is found. So for example, you can ask "How much wind power is produced in France, Germany, Poland and Denmark. Show it on a chart.", and get a nice chart with a pointer to the data source so that you can check the AI's work.
+To address this problem, this project makes the databases accessible by AI-based prompting. As a bonus, it is also possible to tell the AI what to do with the data that is found. So for example, you can ask "Retrieve data on wind energy production in France, Germany, Poland and Denmark for each year since 2010 and show it on a chart.", and get a nice chart with a pointer to the data source so that you can check the AI's work.
 
-## Examples
+## Example
 
-See the `examples` folder.
+[`examples/eurostat_explorer_agent.ipynb`](examples/eurostat_explorer_agent.ipynb) shows a complete run of the agent on the wind power question above: the tables it searched, the data it fetched, the chart it drew and its final answer. The outputs are saved in the notebook, so you can read it without an API key (but you will need a Gemini API key to run your own queries).
 
 ## Development container
 
