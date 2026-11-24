@@ -1,7 +1,15 @@
 # Repo-level git settings. Git never loads this automatically; enable it once per clone with:
 #   git config --local include.path ../.gitconfig
+#
+# The dev container mounts this file read-only and checks that the include is set, so keep the file
+# and the include even if no settings are in use.
 
-# Strip notebook outputs and execution counts on commit (see .gitattributes).
+# Strip notebook outputs and execution counts on commit.
+# INACTIVE: no .gitattributes assigns these to any files (removed in bc923dc, since the only committed
+# notebooks are examples, which keep their outputs). To turn stripping back on, restore the
+# .gitattributes lines below and add nbstripout back with `uv add --dev nbstripout`:
+#   *.ipynb filter=nbstripout
+#   *.ipynb diff=ipynb
 [filter "nbstripout"]
 	clean = uv run --quiet nbstripout
 	smudge = cat
