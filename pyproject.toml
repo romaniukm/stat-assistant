@@ -21,8 +21,3 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/stat_assistant"]
-
-[dependency-groups]
-dev = [
-    "nbstripout>=0.9.1",
-]
