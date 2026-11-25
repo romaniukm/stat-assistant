@@ -70,9 +70,6 @@
     "SSH_AUTH_SOCK": ""
   },
   "remoteUser": "vscode",
-  // .git/config is read-only in here, so the include can only be checked, not
-  // added. It is already set in this clone.
-  "postCreateCommand": "git config --local --get include.path >/dev/null || { echo 'Run on the host: git config --local include.path ../.gitconfig' >&2; exit 1; }",
   // The container counts as started as soon as the entrypoint begins, so wait
   // until the firewall script reports success before VS Code opens terminals
   // or starts extensions. The timeout turns a hung script into a visible error.

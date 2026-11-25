@@ -1,15 +1,17 @@
-# Repo-level git settings. Git never loads this automatically; enable it once per clone with:
-#   git config --local include.path ../.gitconfig
+# Repo-level git settings. Not in use at the moment.
 #
-# The dev container mounts this file read-only and checks that the include is set, so keep the file
-# and the include even if no settings are in use.
+# The settings below strip outputs from notebooks on commit. Nothing uses them now: the working notebooks
+# are gitignored, and the only committed notebooks are in examples/, where the outputs are the point.
+#
+# The file stays because the dev container mounts it read-only, and the mount needs the file to exist.
+#
+# To turn output stripping back on:
+#   1. Load this file in your clone: git config --local include.path ../.gitconfig
+#   2. Add nbstripout back: uv add --dev nbstripout
+#   3. Create .gitattributes with:
+#        *.ipynb filter=nbstripout
+#        *.ipynb diff=ipynb
 
-# Strip notebook outputs and execution counts on commit.
-# INACTIVE: no .gitattributes assigns these to any files (removed in bc923dc, since the only committed
-# notebooks are examples, which keep their outputs). To turn stripping back on, restore the
-# .gitattributes lines below and add nbstripout back with `uv add --dev nbstripout`:
-#   *.ipynb filter=nbstripout
-#   *.ipynb diff=ipynb
 [filter "nbstripout"]
 	clean = uv run --quiet nbstripout
 	smudge = cat
