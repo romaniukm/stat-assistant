@@ -14,6 +14,20 @@ This project was developed with Claude Code. The file CLAUDE.md is not included 
 
 [`examples/eurostat_explorer_agent.ipynb`](examples/eurostat_explorer_agent.ipynb) shows a complete run of the agent on the wind power question above: the tables it searched, the data it fetched, the chart it drew and its final answer. The outputs are saved in the notebook, so you can read it without an API key (but you will need a Gemini API key to run your own queries).
 
+## Getting started
+
+This is how to get started using Visual Studio Code.
+
+1. To run the agent, you need a Gemini API key. Set it in the `GEMINI_API_KEY` environment variable on the host before starting VS Code. The development container will then pick it up from the host.
+
+1. Clone the repository.
+
+1. Set up the development container. Open the folder in VS Code and choose **Reopen in Container**. uv comes with the container, and the agent runs behind a firewall. See [Development container](#development-container) below for important settings to check first.
+
+1. In a terminal inside the container, run `uv sync` to install the dependencies.
+
+1. To run the agent, open [`examples/eurostat_explorer_agent.ipynb`](examples/eurostat_explorer_agent.ipynb) in VS Code (if asked for a kernel, pick the one in `.venv`), change the question if you like, and run all cells. Each run calls Gemini with your key.
+
 ## Development container
 
 The development container passes in your Gemini API key from the `GEMINI_API_KEY` environment variable on the host. Other credentials should stay out of it:
